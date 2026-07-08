@@ -1,45 +1,77 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { researchSchema } from "./schemas.js";
-import { generateResearchReport } from "./researcher.js";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { researchMarketSchema } from "./schemas.js";
 
-/**
- * Sets up and returns the MCP Server instance
- * @returns {McpServer}
- */
-export function setupServer() {
-    const server = new McpServer({
-        name: "market-research-agent",
-        version: "1.0.0"
-    });
-
-    server.tool(
-        "generate_research",
-        "Generate a market research report for a given industry",
-        researchSchema.shape,
-        async (args) => {
-            try {
-                const result = generateResearchReport(args);
-                return {
-                    content: [
-                        {
-                            type: "text",
-                            text: JSON.stringify(result, null, 2)
-                        }
-                    ]
-                };
-            } catch (err) {
-                return {
-                    content: [
-                        {
-                            type: "text",
-                            text: `Research failed: ${err.message}`
-                        }
-                    ],
-                    isError: true
-                };
+export class MarketResearchServer {
+    constructor() {
+        this.server = new Server(
+            {
+                name: "market-research-agent",
+                version: "1.0.0"
+            },
+            {
+                capabilities: {
+                    tools: {}
+                }
             }
-        }
-    );
+        );
 
-    return server;
+        this.setupHandlers();
+    }
+
+    setupHandlers() {
+        this.server.setRequestHandler(ListToolsRequestSchema, async () => {
+            return {
+                tools: [
+                    {
+                        name: "research_market",
+                        description: "Simulate scraping and compiling a market research report.",
+                        inputSchema: {
+                            type: "object",
+                            properties: {
+                                topic: { type: "string" },
+                                region: { type: "string" }
+                            },
+                            required: ["topic"]
+                        }
+                    }
+                ]
+            };
+        });
+
+        this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+            try {
+                if (request.params.name === "research_market") {
+                    const args = researchMarketSchema.parse(request.params.arguments);
+
+                    const mockData = {
+                        topic: args.topic,
+                        region: args.region,
+                        estimatedMarketSize: `$${Math.floor(Math.random() * 900) + 100} Billion`,
+                        growthRate: `${(Math.random() * 15).toFixed(1)}% CAGR`,
+                        keyTrends: [
+                            `Increasing adoption of AI in ${args.topic}`,
+                            "Shift towards sustainable and eco-friendly alternatives"
+                        ],
+                        majorPlayers: ["AlphaCorp", "BetaTech", "Gamma Solutions"]
+                    };
+
+                    return {
+                        content: [{ type: "text", text: JSON.stringify(mockData, null, 2) }]
+                    };
+                }
+
+                throw new Error(`Unknown tool: ${request.params.name}`);
+            } catch (error) {
+                if (error.name === "ZodError") {
+                    throw new Error(`Validation Error: ${error.message}`);
+                }
+                throw error;
+            }
+        });
+    }
+
+    getServer() {
+        return this.server;
+    }
 }

@@ -1,16 +1,35 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { analyze, getStatus } from "./agent.js";
-const server = new Server({ name: "market-research-agent", version: "1.0.0" }, { capabilities: { tools: { } } });
-server.setRequestHandler("tools/list", async () => ({
+import { z } from "zod";
+import { run } from "./agent.js";
+
+export const server = new Server(
+  { name: "market-research-agent", version: "1.0.0" },
+  { capabilities: { tools: {} } }
+);
+
+server.setRequestHandler("list_tools", async () => ({
   tools: [
-    { name: "analyze", description: "Run analysis: Perform market research and competitor analysis", inputSchema: { type: "object", properties: { input: { type: "string" }, context: { type: "object" } }, required: ["input"] } },
-    { name: "status", description: "Get agent status", inputSchema: { type: "object", properties: {} } },
-  ]
+    {
+      name: "research_market",
+      description: "Research a market or segment and produce a structured brief",
+      inputSchema: {
+        type: "object",
+        properties: {
+          segment: { type: "string", description: "Market or segment" },
+          region: { type: "string", description: "Geography" },
+          question: { type: "string", description: "Specific question" },
+        },
+        required: ["segment"],
+      },
+    },
+  ],
 }));
-server.setRequestHandler("tools/call", async (req) => {
-  const { name, arguments: args } = req.params;
-  if (name === "analyze") return { content: [{ type: "text", text: JSON.stringify(await analyze(args.input, args.context)) }] };
-  if (name === "status") return { content: [{ type: "text", text: JSON.stringify(await getStatus()) }] };
-  throw new Error("Unknown tool: " + name);
+
+server.setRequestHandler("call_tool", async (request) => {
+  const { name, arguments: args } = request.params;
+  if (name === "research_market") {
+    const result = await run(args);
+    return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+  }
+  throw new Error("Unknown tool");
 });
-export { server };

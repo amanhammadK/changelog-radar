@@ -1,22 +1,19 @@
-export async function analyze(input: string, context: any = {}): Promise<any> {
-  // Perform market research and competitor analysis - analyzes input using domain-specific logic
-  const result = {
-    agent: "market-research-agent",
-    input,
-    analysis: `Analysis complete for: ${input}`,
-    confidence: 0.85,
-    recommendations: ["review findings", "apply automated action"],
-    timestamp: new Date().toISOString(),
-    context
-  };
-  return result;
+import { chat, extractJSON, isConfigured } from "./llm.js";
+export interface MarketBrief {
+  size: string;
+  trends: string[];
+  competitors: string[];
+  opportunities: string[];
+  risks: string[];
 }
 
-export async function getStatus(): Promise<any> {
-  return {
-    agent: "market-research-agent",
-    status: "ready",
-    version: "1.0.0",
-    uptime: process.uptime()
-  };
+export async function research(segment: string, region?: string, question?: string): Promise<MarketBrief> {
+  const system = "You are a market research analyst. Provide a structured brief.";
+  const user = `Segment: ${segment}\nRegion: ${region || "global"}\nQuestion: ${question || "overview"}`;
+  return extractJSON<MarketBrief>(system, user);
+}
+
+export async function run(args: any): Promise<any> {
+  const brief = await research(args.segment, args.region, args.question);
+  return { configured: isConfigured(), ...brief };
 }
